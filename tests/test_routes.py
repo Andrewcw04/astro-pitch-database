@@ -1,6 +1,6 @@
 #import necessary packages for testing purposes
 import pytest
-from werkzeug.security import generate_password_hash
+from werkzeug.security import generate_password_hash, check_password_hash
 
 
 #test method for the index page
@@ -134,3 +134,70 @@ def test_group_size_unknown_pitch_size(client, mock_db):
     response = client.get('/search/group-size?players=&size=3-a-side')
     assert b"choose a pitch size from the list" in response.data
     mock_db.execute.assert_not_called()
+
+
+#details for a new user used by the register tests
+NEW_USER = {"username": "jane_doe", "email": "jane@example.com",
+            "password": "secretpassword", "confirm": "secretpassword"}
+
+
+#test method for loading the register page (Feature 3)
+def test_register_page_loads(client):
+    response = client.get("/register")
+    assert response.status_code == 200
+    assert b"Register" in response.data
+
+
+#test method for checking a new user is saved with a hashed password
+def test_register_success(client, mock_db):
+    #simulate the database: username and email are free, the next user number is 21
+    mock_db.fetchall.return_value = []
+    mock_db.fetchone.return_value = (21,)
+
+    response = client.post("/register", data=NEW_USER, follow_redirects=True)
+
+    assert response.status_code == 200
+    assert b"Account created for jane_doe." in response.data
+    #find the insert sql code and check the password was hashed before saving
+    sql, params = mock_db.execute.call_args[0]
+    assert "insert into users" in sql
+    assert params[0] == "U021"
+    assert params[3] != "secretpassword"
+    assert check_password_hash(params[3], "secretpassword")
+
+
+#test method to check the app can handle a username that is already taken
+def test_register_username_taken(client, mock_db):
+    mock_db.fetchall.return_value = [("jane_doe", "other@example.com")]
+    response = client.post("/register", data=NEW_USER, follow_redirects=True)
+    assert b"That username is already taken." in response.data
+
+
+#test method to check the app can handle an email that is already used
+def test_register_email_taken(client, mock_db):
+    mock_db.fetchall.return_value = [("someone_else", "jane@example.com")]
+    response = client.post("/register", data=NEW_USER, follow_redirects=True)
+    assert b"An account with that email already exists." in response.data
+
+
+#test method to check the two passwords must match
+def test_register_passwords_do_not_match(client, mock_db):
+    data = dict(NEW_USER, confirm="differentpassword")
+    response = client.post("/register", data=data)
+    assert b"The two passwords do not match." in response.data
+    mock_db.execute.assert_not_called()
+
+
+#test method to check a short password is rejected
+def test_register_short_password(client, mock_db):
+    data = dict(NEW_USER, password="short", confirm="short")
+    response = client.post("/register", data=data)
+    assert b"Password must be at least 8 characters." in response.data
+    mock_db.execute.assert_not_called()
+
+
+#test method to check an invalid email is rejected
+def test_register_invalid_email(client, mock_db):
+    data = dict(NEW_USER, email="not-an-email")
+    response = client.post("/register", data=data)
+    assert b"Please enter a valid email address." in response.data

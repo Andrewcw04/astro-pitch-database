@@ -1,11 +1,15 @@
-#import render_template, request and flash functions from flask
-from flask import render_template, request, flash
+#import render_template, redirect, request and flash functions from flask
+from flask import render_template, redirect, url_for, request, flash
 #import app variable from app package
 from app import app
+#import RegisterForm class from our forms.py file
+from app.forms import RegisterForm
 #import psycopg2 to connect to database
 import psycopg2
 #import datetime to check the format of times typed in by the user
 from datetime import datetime
+#import security to hash passwords before they are saved
+from werkzeug.security import generate_password_hash
 
 
 #create the database connection using the login details in config.py
@@ -190,3 +194,66 @@ def filter_by_size():
     return render_template('filter_size.html', title='Filter by Group Size', pitches=pitches,
                            players=players, size=size, sizes=PITCH_SIZES,
                            best_size=best_size, max_group=MAX_GROUP)
+
+
+#create an association for the URL /register
+@app.route('/register', methods=['GET', 'POST'])
+
+#Feature 3: create the register page to display the web form for a new user
+def register():
+    #create an instance of a registerform obj and store in a variable called form
+    form = RegisterForm()
+
+    #receive valid data from the register.html
+    if form.validate_on_submit():
+
+        #create variables to hold user data provided in register.html
+        username = form.username.data.strip()
+        email = form.email.data.strip().lower()
+        password = form.password.data
+
+        try:
+            #connect to the database and create a cursor obj
+            conn = db_connect()
+            cur = conn.cursor()
+
+            #sql code to check if the username or email is already used
+            sql = "select username, email from users where lower(username) = lower(%s) or lower(email) = lower(%s);"
+            cur.execute(sql, (username, email))
+            existing = cur.fetchall()
+
+            if existing:
+                #tell the user which details are already taken
+                for row in existing:
+                    if row[0].lower() == username.lower():
+                        flash("That username is already taken.")
+                    if row[1].lower() == email:
+                        flash("An account with that email already exists.")
+            else:
+                #sql code to create the next user id (U001, U002 ...)
+                sql = "select coalesce(max(cast(substring(user_id from 2) as int)), 0) + 1 from users where user_id ~ '^U[0-9]+$';"
+                cur.execute(sql)
+                user_id = "U" + str(cur.fetchone()[0]).zfill(3)
+
+                #sql code to insert the new user, the password is hashed before it is saved
+                sql = "insert into users(user_id, username, email, password) values(%s, %s, %s, %s);"
+                cur.execute(sql, (user_id, username, email, generate_password_hash(password)))
+
+                #commit the sql code to the database
+                conn.commit()
+
+                #close db elements
+                cur.close()
+                conn.close()
+
+                flash("Account created for " + username + ".")
+                return redirect(url_for('index'))
+
+            #close db elements
+            cur.close()
+            conn.close()
+        except psycopg2.Error:
+            flash("Sorry, we could not create your account right now.")
+
+    return render_template('register.html', title='Register', form=form)
+

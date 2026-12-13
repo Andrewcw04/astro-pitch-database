@@ -155,3 +155,32 @@ form input[type="number"] {
   nav a { display: inline-block; margin-bottom: 6px; }
   th, td { padding: 6px; font-size: 0.9em; }
 }
+
+/* ---------------------------------------------------------------
+   Final project updates: account pages and nav
+   --------------------------------------------------------------- */
+
+/* Register / sign in links sit on the right of the nav bar */
+nav { display: flex; align-items: center; flex-wrap: wrap; }
+nav .nav-right { margin-left: auto; }
+nav .nav-right a:last-child { margin-right: 0; }
+
+/* Centred white card for the register and sign in forms */
+.auth-card {
+  max-width: 440px;
+  margin: 10px auto;
+  background-color: white;
+  border-radius: 6px;
+  padding: 20px 28px 24px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  border-top: 4px solid var(--green);
+}
+.auth-card h1 { text-align: left; margin-top: 4px; }
+.auth-card .lead { text-align: left; margin-top: 0; }
+.auth-card label { display: inline; margin-top: 0; }
+.auth-card p { margin: 10px 0; }
+.auth-card input[type="text"],
+.auth-card input[type="password"] { max-width: none; }
+.auth-card input[type="submit"] { width: 100%; margin-top: 4px; }
+.auth-card .error { font-size: 0.85em; }
+.auth-switch { text-align: center; font-size: 0.9em; margin-top: 14px; }

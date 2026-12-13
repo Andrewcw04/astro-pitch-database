@@ -1,31 +1,19 @@
-"""Configuration for Astro Pitch Database.
-
-Settings are read from environment variables (or a .env file) so that
-passwords are not hard-coded. The defaults match the Milestone 2 YAML spec
-for a local PostgreSQL install.
-"""
+#import os to allow for interaction with environment variables in the operating system
 import os
-
+#import load_dotenv to read the settings saved in the .env file
 from dotenv import load_dotenv
 
+#load the settings from the .env file into the environment variables
 load_dotenv()
 
-
+#create class to hold config data for web service
 class Config:
-    SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-change-me")
+    #define secret key used to sign the session cookie and protect the web forms (CSRF)
+    SECRET_KEY = os.environ.get('SECRET_KEY') or "dev-only-change-me"
 
-    DB_HOST = os.getenv("DB_HOST", "localhost")
-    DB_PORT = os.getenv("DB_PORT", "5432")
-    DB_NAME = os.getenv("DB_NAME", "astropitch")
-    DB_USER = os.getenv("DB_USER", "postgres")
-    DB_PASSWORD = os.getenv("DB_PASSWORD", "postgres")
-    # Database used only to run CREATE DATABASE (it always exists)
-    DB_MAINTENANCE = os.getenv("DB_MAINTENANCE", "postgres")
-
-    @classmethod
-    def conninfo(cls, dbname=None):
-        """Return a libpq connection string for psycopg.connect()."""
-        return (
-            f"host={cls.DB_HOST} port={cls.DB_PORT} dbname={dbname or cls.DB_NAME} "
-            f"user={cls.DB_USER} password={cls.DB_PASSWORD}"
-        )
+    #define the login details for the postgreSQL database
+    DB_NAME = os.environ.get('DB_NAME') or "astropitch"
+    DB_USER = os.environ.get('DB_USER') or "postgres"
+    DB_PASSWORD = os.environ.get('DB_PASSWORD') or "postgres"
+    DB_HOST = os.environ.get('DB_HOST') or "localhost"
+    DB_PORT = os.environ.get('DB_PORT') or "5432"

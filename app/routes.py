@@ -1,15 +1,15 @@
-#import render_template, redirect, request and flash functions from flask
-from flask import render_template, redirect, url_for, request, flash
+#import render_template, redirect, request, session and flash functions from flask
+from flask import render_template, redirect, url_for, request, session, flash
 #import app variable from app package
 from app import app
-#import RegisterForm class from our forms.py file
-from app.forms import RegisterForm
+#import LoginForm and RegisterForm classes from our forms.py file
+from app.forms import LoginForm, RegisterForm
 #import psycopg2 to connect to database
 import psycopg2
 #import datetime to check the format of times typed in by the user
 from datetime import datetime
-#import security to hash passwords before they are saved
-from werkzeug.security import generate_password_hash
+#import security to hash passwords and compare them during user login
+from werkzeug.security import generate_password_hash, check_password_hash
 
 
 #create the database connection using the login details in config.py
@@ -246,8 +246,8 @@ def register():
                 cur.close()
                 conn.close()
 
-                flash("Account created for " + username + ".")
-                return redirect(url_for('index'))
+                flash("Account created for " + username + ". Please sign in.")
+                return redirect(url_for('login'))
 
             #close db elements
             cur.close()
@@ -256,4 +256,65 @@ def register():
             flash("Sorry, we could not create your account right now.")
 
     return render_template('register.html', title='Register', form=form)
+
+
+#create an association for the URL /login
+@app.route('/login', methods=['GET', 'POST'])
+
+#Feature 4: create the login page to display web form for user
+def login():
+    #create an instance of a loginform obj and store in a variable called form
+    form = LoginForm()
+
+    #receive valid data from the login.html
+    if form.validate_on_submit():
+
+        #create variables to hold user data provided in login.html
+        username = form.username.data.strip()
+        password = form.password.data
+
+        try:
+            #connect to the database and create a cursor obj
+            conn = db_connect()
+            cur = conn.cursor()
+
+            #sql code to retrieve the user id and hashed password for provided username
+            sql = "select user_id, password from users where lower(username) = lower(%s);"
+
+            #run the sql in our db
+            cur.execute(sql, (username,))
+
+            #retrieve the results
+            user_data = cur.fetchone()
+
+            #close db elements
+            cur.close()
+            conn.close()
+
+            #check if user_data is valid and if so check password provided is correct
+            if user_data and check_password_hash(user_data[1], password):
+                #create a session with the user id and username
+                session.clear()
+                session['user_id'] = user_data[0]
+                session['username'] = username
+                #keep the user logged in after the browser closes if remember me was ticked
+                session.permanent = bool(form.remember_me.data)
+                flash("Logged in successfully!")
+                return redirect(url_for('index'))
+            else:
+                flash("Invalid username or password.")
+        except psycopg2.Error:
+            flash("Sorry, signing in is not available right now.")
+
+    return render_template('login.html', title='Sign In', form=form)
+
+
+#create an association for the URL /logout
+@app.route('/logout')
+
+#Feature 4: clear the session to log the user out
+def logout():
+    session.clear()
+    flash("You have been logged out.")
+    return redirect(url_for('index'))
 

@@ -3,6 +3,11 @@
 {% block content %}
     <h1>Welcome to Astro Pitch Database</h1>
     <p>Find an astro pitch that is open when you want to play and the right size for your group.</p>
+    {% if session.get('user_id') %}
+    <p>You are signed in as <strong>{{ session['username'] }}</strong>.</p>
+    {% else %}
+    <p><a href="{{ url_for('register') }}">Create a free account</a> or <a href="{{ url_for('login') }}">sign in</a>.</p>
+    {% endif %}
     <div class="features">
         <div class="pitch">
             <h2>Search by opening time</h2>

@@ -18,7 +18,13 @@
             <a href="{{ url_for('filter_by_size') }}" class="{{ 'active' if request.endpoint == 'filter_by_size' }}">Group Size</a>
             <a href="{{ url_for('about') }}" class="{{ 'active' if request.endpoint == 'about' }}">About Us</a>
             <span class="nav-right">
+                {% if session.get('user_id') %}
+                <span class="nav-user">Hi, {{ session['username'] }}</span>
+                <a href="{{ url_for('logout') }}">Logout</a>
+                {% else %}
+                <a href="{{ url_for('login') }}" class="{{ 'active' if request.endpoint == 'login' }}">Login</a>
                 <a href="{{ url_for('register') }}" class="{{ 'active' if request.endpoint == 'register' }}">Register</a>
+                {% endif %}
             </span>
         </nav>
         <main>

@@ -157,7 +157,7 @@ def test_register_success(client, mock_db):
     response = client.post("/register", data=NEW_USER, follow_redirects=True)
 
     assert response.status_code == 200
-    assert b"Account created for jane_doe." in response.data
+    assert b"Account created for jane_doe. Please sign in." in response.data
     #find the insert sql code and check the password was hashed before saving
     sql, params = mock_db.execute.call_args[0]
     assert "insert into users" in sql
@@ -201,3 +201,67 @@ def test_register_invalid_email(client, mock_db):
     data = dict(NEW_USER, email="not-an-email")
     response = client.post("/register", data=data)
     assert b"Please enter a valid email address." in response.data
+
+
+#test method for loading the login page (Feature 4)
+def test_login_page_loads(client):
+    response = client.get("/login")
+    assert response.status_code == 200
+    assert b"Sign In" in response.data
+
+
+#test method for checking if login feature works
+def test_login_success(client, mock_db):
+    #simulate database returning the user id and a hashed password for user 'jane_doe'
+    hashed_pw = generate_password_hash("secretpassword")
+    mock_db.fetchone.return_value = ("U021", hashed_pw)
+
+    response = client.post("/login", data={"username": "jane_doe", "password": "secretpassword"}, follow_redirects=True)
+
+    assert response.status_code == 200
+    assert b"Logged in successfully!" in response.data
+    with client.session_transaction() as test_session:
+        assert test_session["user_id"] == "U021"
+        assert test_session["username"] == "jane_doe"
+
+
+#test method to check the app can handle an incorrect password for login
+def test_login_invalid_password(client, mock_db):
+    hashed_pw = generate_password_hash("secretpassword")
+    mock_db.fetchone.return_value = ("U021", hashed_pw)
+
+    response = client.post("/login", data={"username": "jane_doe", "password": "wrongpassword"}, follow_redirects=True)
+
+    assert response.status_code == 200
+    assert b"Invalid username or password." in response.data
+    with client.session_transaction() as test_session:
+        assert "user_id" not in test_session
+
+
+#test method to check the app can handle an unknown user for login
+def test_login_unknown_user(client, mock_db):
+    mock_db.fetchone.return_value = None
+
+    response = client.post("/login", data={"username": "nouser", "password": "secretpassword"}, follow_redirects=True)
+    assert response.status_code == 200
+    assert b"Invalid username or password." in response.data
+
+
+#test method to check the login form needs both fields filled in
+def test_login_empty_form(client, mock_db):
+    response = client.post("/login", data={"username": "", "password": ""})
+    assert response.status_code == 200
+    mock_db.execute.assert_not_called()
+
+
+#test method for logout feature
+def test_logout(client):
+    with client.session_transaction() as test_session:
+        test_session["user_id"] = "U021"
+
+    response = client.get("/logout", follow_redirects=True)
+
+    assert response.status_code == 200
+    assert b"You have been logged out." in response.data
+    with client.session_transaction() as test_session:
+        assert "user_id" not in test_session

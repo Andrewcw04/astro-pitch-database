@@ -72,6 +72,7 @@ th { background-color: var(--green); color: white; }
 tr:nth-child(even) { background-color: var(--light-green); }
 
 /* Flash messages and errors */
+.flashes { list-style: none; padding: 0; margin: 0 0 12px; }
 .flash { padding: 10px; background-color: #fff8e1; border: 1px solid var(--accent); margin-bottom: 12px; }
 .error { color: #b71c1c; }
 

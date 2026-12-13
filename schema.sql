@@ -1,75 +1,57 @@
--- =====================================================================
--- Astro Pitch Database - schema.sql
--- INFO8021 Submission 3 - Andrew White (R00253860)
---
--- Creates the four tables from the Milestone 2 ERD:
---   facility 1 ---< pitch 1 ---< review >--- 1 users
--- "users" is used instead of "user" because USER is a reserved word
--- in PostgreSQL.
--- Run by initialise_db.py, or by hand:  psql -d astropitch -f schema.sql
--- =====================================================================
+/* Astro Pitch Database - SQL code to create the tables
+   INFO8021 - Andrew White (R00253860)
+   Run automatically by initialise_db.py */
 
--- Drop in reverse dependency order so the script can be re-run safely
-DROP TABLE IF EXISTS review   CASCADE;
-DROP TABLE IF EXISTS users    CASCADE;
-DROP TABLE IF EXISTS pitch    CASCADE;
-DROP TABLE IF EXISTS facility CASCADE;
+--drop the tables first so the script can be run again (reverse order because of the foreign keys)
+drop table if exists review cascade;
+drop table if exists users cascade;
+drop table if exists pitch cascade;
+drop table if exists facility cascade;
 
--- ---------------------------------------------------------------------
--- facility: a sports centre / venue that owns one or more pitches
--- ---------------------------------------------------------------------
-CREATE TABLE facility (
-    facility_id    VARCHAR(10)  PRIMARY KEY,
-    facility_name  VARCHAR(50)  NOT NULL,
-    address        VARCHAR(100) NOT NULL
+--create facility table (a sports centre that owns one or more pitches)
+create table if not exists facility(
+facility_id varchar(10) not null primary key,
+facility_name varchar(50) not null,
+address varchar(100) not null
 );
 
--- ---------------------------------------------------------------------
--- pitch: an individual astro pitch at a facility (main table)
--- ---------------------------------------------------------------------
-CREATE TABLE pitch (
-    pitch_id      VARCHAR(10) PRIMARY KEY,
-    pitch_name    VARCHAR(30) NOT NULL,
-    pitch_size    VARCHAR(10) NOT NULL
-                  CHECK (pitch_size IN ('5-a-side', '7-a-side', '9-a-side', '11-a-side')),
-    max_players   INT         NOT NULL CHECK (max_players > 0),
-    opening_time  TIME        NOT NULL,
-    closing_time  TIME        NOT NULL,
-    facility_id   VARCHAR(10) NOT NULL
-                  REFERENCES facility (facility_id)
-                  ON UPDATE CASCADE ON DELETE CASCADE,
-    CONSTRAINT pitch_hours_valid CHECK (closing_time > opening_time)
+--create pitch table (main table: each astro pitch at a facility)
+create table if not exists pitch(
+pitch_id varchar(10) not null primary key,
+pitch_name varchar(30) not null,
+pitch_size varchar(10) not null check (pitch_size in ('5-a-side', '7-a-side', '9-a-side', '11-a-side')),
+max_players int not null check (max_players > 0),
+opening_time time not null,
+closing_time time not null,
+facility_id varchar(10) not null,
+foreign key (facility_id) references facility(facility_id) on update cascade on delete cascade,
+check (closing_time > opening_time)
 );
 
--- ---------------------------------------------------------------------
--- users: registered users (passwords are stored as hashes, never plain)
--- ---------------------------------------------------------------------
-CREATE TABLE users (
-    user_id   VARCHAR(15)  PRIMARY KEY,
-    username  VARCHAR(30)  NOT NULL UNIQUE,
-    email     VARCHAR(50)  NOT NULL UNIQUE,
-    password  VARCHAR(255) NOT NULL
+--create users table (called users because user is a reserved word in postgreSQL)
+--password is varchar(255) so it can hold the hashed password
+create table if not exists users(
+user_id varchar(15) not null primary key,
+username varchar(30) not null unique,
+email varchar(50) not null unique,
+password varchar(255) not null
 );
 
--- ---------------------------------------------------------------------
--- review: a user's rating and comment for a pitch
--- ---------------------------------------------------------------------
-CREATE TABLE review (
-    review_id    VARCHAR(10)  PRIMARY KEY,
-    rating       INT          NOT NULL CHECK (rating BETWEEN 1 AND 5),
-    comment      VARCHAR(255),
-    review_date  DATE         NOT NULL DEFAULT CURRENT_DATE,
-    user_id      VARCHAR(15)  NOT NULL
-                 REFERENCES users (user_id)
-                 ON UPDATE CASCADE ON DELETE CASCADE,
-    pitch_id     VARCHAR(10)  NOT NULL
-                 REFERENCES pitch (pitch_id)
-                 ON UPDATE CASCADE ON DELETE CASCADE
+--create review table (a user's rating and comment for a pitch)
+create table if not exists review(
+review_id varchar(10) not null primary key,
+rating int not null check (rating between 1 and 5),
+comment varchar(255),
+review_date date not null default current_date,
+user_id varchar(15) not null,
+pitch_id varchar(10) not null,
+foreign key (user_id) references users(user_id) on update cascade on delete cascade,
+foreign key (pitch_id) references pitch(pitch_id) on update cascade on delete cascade
 );
 
--- Indexes on foreign keys and on the columns the two search features use
-CREATE INDEX idx_pitch_facility   ON pitch (facility_id);
-CREATE INDEX idx_pitch_hours      ON pitch (opening_time, closing_time);
-CREATE INDEX idx_pitch_players    ON pitch (max_players);
-CREATE INDEX idx_review_pitch     ON review (pitch_id);
-CREATE INDEX idx_review_user      ON review (user_id);
+--create indexes on the foreign keys and the columns used by the search features
+create index if not exists idx_pitch_facility on pitch(facility_id);
+create index if not exists idx_pitch_hours on pitch(opening_time, closing_time);
+create index if not exists idx_pitch_players on pitch(max_players);
+create index if not exists idx_review_pitch on review(pitch_id);
+create index if not exists idx_review_user on review(user_id);

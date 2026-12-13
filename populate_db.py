@@ -1,87 +1,92 @@
-"""populate_db.py - load the seed data in data/*.csv into the Astro Pitch tables.
-
-Run initialise_db.py first. The script:
-  1. Empties the four tables (TRUNCATE), so it can be re-run safely.
-  2. Inserts rows from the CSV files in foreign-key order:
-       facility -> pitch -> users -> review
-  3. Hashes a demo password for every seed user (passwords are never stored
-     in plain text). Set DEMO_PASSWORD in the environment to change it.
-  4. Prints the row count of each table.
-
-All inserts run in one transaction: if any row fails, nothing is saved.
-
-Usage:
-    python populate_db.py
-"""
+#import packages to allow to open a csv file and a connection to postgreSQL database
+import psycopg2
 import csv
 import os
-import sys
-from pathlib import Path
-
-import psycopg
+#import security to encrypt password before inserting in to table
 from werkzeug.security import generate_password_hash
-
+#import Config to get the database login details
 from config import Config
 
-DATA_DIR = Path(__file__).resolve().parent / "data"
-DEMO_PASSWORD = os.getenv("DEMO_PASSWORD", "AstroPitch2026!")
+#connect to the database
+conn = psycopg2.connect(database=Config.DB_NAME, user=Config.DB_USER, password=Config.DB_PASSWORD,
+                        host=Config.DB_HOST, port=Config.DB_PORT)
 
-# table name -> columns, in the order they must be loaded
-TABLES = {
-    "facility": ["facility_id", "facility_name", "address"],
-    "pitch": ["pitch_id", "pitch_name", "pitch_size", "max_players",
-              "opening_time", "closing_time", "facility_id"],
-    "users": ["user_id", "username", "email", "password"],
-    "review": ["review_id", "rating", "comment", "review_date", "user_id", "pitch_id"],
-}
+#create a cursor/pointer
+cur = conn.cursor()
 
+#store the path of the data folder in a variable
+path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data') + os.sep
 
-def read_csv(table):
-    """Read data/<table>.csv and return a list of dicts."""
-    path = DATA_DIR / f"{table}.csv"
-    with path.open(newline="", encoding="utf-8") as f:
-        return list(csv.DictReader(f))
+#the seed users all get the same demo password (read from .env), it is hashed before it is saved
+demo_password = os.environ.get('DEMO_PASSWORD') or "AstroPitch2026!"
 
+#empty the tables first so the script can be run again
+cur.execute("truncate review, users, pitch, facility;")
 
-def prepare_rows(table, rows):
-    """Turn CSV dicts into tuples in column order."""
-    if table == "users":
-        # One hash per run is enough for demo accounts
-        hashed = generate_password_hash(DEMO_PASSWORD)
-        for row in rows:
-            row["password"] = hashed
-    columns = TABLES[table]
-    return [tuple(row[col] or None for col in columns) for row in rows]
+#open data file and read in data row by row to insert into table facility
+csv_file_facility = path + 'facility.csv'
+with open(csv_file_facility, newline="") as csvfile:
+    dataReader = csv.reader(csvfile, delimiter=',')
+    #skip the header row with the column names
+    next(dataReader)
+    for row in dataReader:
+        #create the sql code to insert the values into the table facility
+        sql = "insert into facility(facility_id, facility_name, address) values(%s, %s, %s);"
+        #execute the sql code (values are passed as parameters to prevent sql injection)
+        cur.execute(sql, (row[0], row[1], row[2]))
+    #close the csv file
+    csvfile.close()
 
+#open data file and read in data row by row to insert into table pitch
+csv_file_pitch = path + 'pitch.csv'
+with open(csv_file_pitch, newline="") as csvfile:
+    dataReader = csv.reader(csvfile, delimiter=',')
+    next(dataReader)
+    for row in dataReader:
+        #create the sql code to insert the values into the table pitch
+        sql = ("insert into pitch(pitch_id, pitch_name, pitch_size, max_players, opening_time, closing_time, facility_id) "
+               "values(%s, %s, %s, %s, %s, %s, %s);")
+        #execute the sql code
+        cur.execute(sql, (row[0], row[1], row[2], int(row[3]), row[4], row[5], row[6]))
+    csvfile.close()
 
-def main():
-    try:
-        with psycopg.connect(Config.conninfo()) as conn:
-            with conn.cursor() as cur:
-                cur.execute("TRUNCATE review, users, pitch, facility")
-                for table, columns in TABLES.items():
-                    rows = prepare_rows(table, read_csv(table))
-                    placeholders = ", ".join(["%s"] * len(columns))
-                    sql = (f"INSERT INTO {table} ({', '.join(columns)}) "
-                           f"VALUES ({placeholders})")
-                    cur.executemany(sql, rows)
-                    print(f"Inserted {len(rows):>3} rows into {table}")
-            conn.commit()
+#hash the demo password once (each hash gets its own random salt)
+hashed_password = generate_password_hash(demo_password)
 
-            with conn.cursor() as cur:
-                print("\nRow counts:")
-                for table in TABLES:
-                    cur.execute(f"SELECT COUNT(*) FROM {table}")
-                    print(f"  {table:<9} {cur.fetchone()[0]}")
-    except FileNotFoundError as exc:
-        print(f"Missing data file: {exc.filename}")
-        return 1
-    except psycopg.Error as exc:
-        print(f"Database error (nothing was saved): {exc}")
-        return 1
-    print(f"\nPopulation complete. Demo users log in with password: {DEMO_PASSWORD}")
-    return 0
+#open data file and read in data row by row to insert into table users
+csv_file_users = path + 'users.csv'
+with open(csv_file_users, newline="") as csvfile:
+    dataReader = csv.reader(csvfile, delimiter=',')
+    next(dataReader)
+    for row in dataReader:
+        #create the sql code to insert the values into the table users with the hashed password
+        sql = "insert into users(user_id, username, email, password) values(%s, %s, %s, %s);"
+        #execute the sql code
+        cur.execute(sql, (row[0], row[1], row[2], hashed_password))
+    csvfile.close()
 
+#open data file and read in data row by row to insert into table review
+csv_file_review = path + 'review.csv'
+with open(csv_file_review, newline="") as csvfile:
+    dataReader = csv.reader(csvfile, delimiter=',')
+    next(dataReader)
+    for row in dataReader:
+        #create the sql code to insert the values into the table review
+        sql = ("insert into review(review_id, rating, comment, review_date, user_id, pitch_id) "
+               "values(%s, %s, %s, %s, %s, %s);")
+        #execute the sql code
+        cur.execute(sql, (row[0], int(row[1]), row[2], row[3], row[4], row[5]))
+    csvfile.close()
 
-if __name__ == "__main__":
-    sys.exit(main())
+#commit the sql code to the database
+conn.commit()
+
+#count the rows in each table to check the data was inserted
+for table in ["facility", "pitch", "users", "review"]:
+    cur.execute("select count(*) from " + table + ";")
+    print(table + ": " + str(cur.fetchone()[0]) + " rows")
+
+#close the cursor object in the database
+cur.close()
+#close the database connection.
+conn.close()

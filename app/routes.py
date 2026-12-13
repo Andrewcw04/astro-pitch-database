@@ -104,3 +104,89 @@ def search_by_time():
 
     return render_template('search_time.html', title='Search by Opening Time',
                            pitches=pitches, start=start, end=end)
+
+
+#pitch sizes the user can choose from and the largest group size allowed
+PITCH_SIZES = ['5-a-side', '7-a-side', '9-a-side', '11-a-side']
+MAX_GROUP = 50
+
+#column names returned by the group size query
+SIZE_COLUMNS = ['pitch_id', 'pitch_name', 'pitch_size', 'max_players', 'spare_places',
+                'opens', 'closes', 'facility_name', 'address']
+
+
+#create an association for the URL /search/group-size
+@app.route('/search/group-size')
+
+#Feature 2: create the page to find pitches big enough for a group, smallest pitch first
+def filter_by_size():
+    #receive the group size and pitch size from the search form
+    players = request.args.get('players', '').strip()
+    size = request.args.get('size', '').strip()
+
+    #None means no search has been run yet, an empty list means nothing was found
+    pitches = None
+    best_size = None
+
+    #only search once the form has been submitted
+    if 'players' in request.args or size:
+        #check the group size is a whole number in the allowed range
+        group = None
+        valid = True
+        if players:
+            if players.isdigit() and 1 <= int(players) <= MAX_GROUP:
+                group = int(players)
+            else:
+                flash("Group size must be a whole number from 1 to " + str(MAX_GROUP) + ".")
+                valid = False
+
+        #check the pitch size is one from the list
+        if valid and size and size not in PITCH_SIZES:
+            flash("Please choose a pitch size from the list.")
+            valid = False
+
+        if valid and group is None and not size:
+            flash("Enter a group size, choose a pitch size, or both.")
+            valid = False
+
+        if valid:
+            #a group of 1 fits any pitch when only a pitch size is chosen
+            need = group or 1
+            try:
+                #connect to the database and create a cursor obj
+                conn = db_connect()
+                cur = conn.cursor()
+
+                #sql code to find pitches with enough places, smallest first
+                sql = """select p.pitch_id, p.pitch_name, p.pitch_size, p.max_players,
+                                p.max_players - %s,
+                                to_char(p.opening_time, 'HH24:MI'), to_char(p.closing_time, 'HH24:MI'),
+                                f.facility_name, f.address
+                         from pitch p
+                         join facility f on f.facility_id = p.facility_id
+                         where p.max_players >= %s
+                           and (%s::varchar is null or p.pitch_size = %s::varchar)
+                         order by p.max_players, f.facility_name, p.pitch_name;"""
+
+                #run the sql in our db (values passed as parameters to prevent sql injection)
+                cur.execute(sql, (need, need, size or None, size or None))
+
+                #retrieve the results
+                rows = cur.fetchall()
+
+                #close db elements
+                cur.close()
+                conn.close()
+
+                #turn each row into a dictionary so the html page can use the column names
+                pitches = [dict(zip(SIZE_COLUMNS, row)) for row in rows]
+
+                #the first pitch is the smallest size that fits the group
+                if pitches and group:
+                    best_size = pitches[0]['pitch_size']
+            except psycopg2.Error:
+                flash("Sorry, the pitch database is not available right now.")
+
+    return render_template('filter_size.html', title='Filter by Group Size', pitches=pitches,
+                           players=players, size=size, sizes=PITCH_SIZES,
+                           best_size=best_size, max_group=MAX_GROUP)

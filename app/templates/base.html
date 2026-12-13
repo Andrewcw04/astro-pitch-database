@@ -15,6 +15,7 @@
             <span class="brand">Astro Pitch Database</span>
             <a href="{{ url_for('index') }}" class="{{ 'active' if request.endpoint == 'index' }}">Home</a>
             <a href="{{ url_for('search_by_time') }}" class="{{ 'active' if request.endpoint == 'search_by_time' }}">Search by Time</a>
+            <a href="{{ url_for('filter_by_size') }}" class="{{ 'active' if request.endpoint == 'filter_by_size' }}">Group Size</a>
             <a href="{{ url_for('about') }}" class="{{ 'active' if request.endpoint == 'about' }}">About Us</a>
         </nav>
         <main>

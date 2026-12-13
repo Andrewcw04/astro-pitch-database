@@ -1,82 +1,57 @@
-"""initialise_db.py - create the Astro Pitch database and its tables.
-
-Steps:
-  1. Connect to the maintenance database ("postgres").
-  2. Create the application database (default "astropitch") if it does not exist.
-  3. Connect to the application database and run schema.sql, which (re)creates
-     the facility, pitch, users and review tables with their keys and constraints.
-
-Usage:
-    python initialise_db.py
-
-Connection settings come from config.py / environment variables
-(DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD).
-"""
-import re
-import sys
-from pathlib import Path
-
-import psycopg
-
+#import packages to allow a connection to postgreSQL database
+import psycopg2
+#import os to find the schema.sql file in the project folder
+import os
+#import Config to get the database login details
 from config import Config
 
-SCHEMA_FILE = Path(__file__).resolve().parent / "schema.sql"
-TABLES = ["facility", "pitch", "users", "review"]
+#connect to the default postgres database so we can create our own database
+conn = psycopg2.connect(database="postgres", user=Config.DB_USER, password=Config.DB_PASSWORD,
+                        host=Config.DB_HOST, port=Config.DB_PORT)
 
+#create database cannot run inside a transaction so we turn on autocommit
+conn.autocommit = True
 
-def create_database(name):
-    """Create the database if it is missing. Returns True if it was created."""
-    # CREATE DATABASE cannot take a query parameter, so validate the name first
-    if not re.fullmatch(r"[a-z_][a-z0-9_]{0,62}", name):
-        raise ValueError(f"Invalid database name: {name!r}")
+#create a cursor/pointer
+cur = conn.cursor()
 
-    # CREATE DATABASE cannot run inside a transaction, so use autocommit
-    with psycopg.connect(Config.conninfo(Config.DB_MAINTENANCE), autocommit=True) as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (name,))
-            if cur.fetchone():
-                return False
-            cur.execute(f'CREATE DATABASE "{name}"')
-            return True
+#check if our database already exists
+cur.execute("select 1 from pg_database where datname = %s;", (Config.DB_NAME,))
 
+#create the database if it does not exist yet
+#(a database name cannot be passed as a parameter, the name comes from config.py not from a user)
+if cur.fetchone() is None:
+    cur.execute("create database " + Config.DB_NAME + ";")
+    print("Database " + Config.DB_NAME + " created.")
+else:
+    print("Database " + Config.DB_NAME + " already exists.")
 
-def create_tables():
-    """Run schema.sql against the application database."""
-    schema_sql = SCHEMA_FILE.read_text(encoding="utf-8")
-    with psycopg.connect(Config.conninfo()) as conn:
-        with conn.cursor() as cur:
-            cur.execute(schema_sql)  # several statements, no parameters
-        conn.commit()
+#close the cursor and the connection to the postgres database
+cur.close()
+conn.close()
 
+#connect to our new database
+conn = psycopg2.connect(database=Config.DB_NAME, user=Config.DB_USER, password=Config.DB_PASSWORD,
+                        host=Config.DB_HOST, port=Config.DB_PORT)
+cur = conn.cursor()
 
-def list_tables():
-    with psycopg.connect(Config.conninfo()) as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT table_name FROM information_schema.tables "
-                "WHERE table_schema = 'public' ORDER BY table_name"
-            )
-            return [row[0] for row in cur.fetchall()]
+#store the path of the sql file in a variable
+path = os.path.dirname(os.path.abspath(__file__))
+sql_file = os.path.join(path, 'schema.sql')
 
+#open the sql file and run the sql code to create the tables
+with open(sql_file) as sqlfile:
+    cur.execute(sqlfile.read())
 
-def main():
-    try:
-        created = create_database(Config.DB_NAME)
-        print(f"Database '{Config.DB_NAME}' "
-              f"{'created' if created else 'already exists - reusing it'}.")
-        create_tables()
-        tables = list_tables()
-        print("Tables created:", ", ".join(tables))
-        missing = set(TABLES) - set(tables)
-        if missing:
-            print("ERROR: missing tables:", ", ".join(sorted(missing)))
-            return 1
-    except psycopg.Error as exc:
-        print(f"Database error: {exc}")
-        return 1
-    print("Initialisation complete. Next: python populate_db.py")
-    return 0
+#commit the sql code to the database
+conn.commit()
 
+#check the tables now exist in the database
+cur.execute("select table_name from information_schema.tables where table_schema='public' order by table_name;")
+tables = cur.fetchall()
+print("Tables created: " + ", ".join(row[0] for row in tables))
 
-if __name__ == "__main__":
-    sys.exit(main())
+#close the cursor object in the database
+cur.close()
+#close the database connection
+conn.close()

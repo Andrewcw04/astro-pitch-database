@@ -1,12 +1,18 @@
 {% extends "base.html" %}
+
 {% block content %}
-<h1>Welcome to Astro Pitch Database</h1>
-<p>Find an astro pitch that is open when you want to play and the right size for your group.</p>
-<div class="features">
-  <div class="pitch">
-    <h2>Find a pitch for your group</h2>
-    <p>Tell us how many players you have and we will show the pitches that fit.</p>
-    <a class="button-link" href="{{ url_for('filter_by_size') }}">Filter by group size</a>
-  </div>
-</div>
+    <h1>Welcome to Astro Pitch Database</h1>
+    <p>Find an astro pitch that is open when you want to play and the right size for your group.</p>
+    <div class="features">
+        <div class="pitch">
+            <h2>Search by opening time</h2>
+            <p>See which pitches are open at the time you want to play.</p>
+            <a class="button-link" href="{{ url_for('search_by_time') }}">Search pitches</a>
+        </div>
+        <div class="pitch">
+            <h2>Find a pitch for your group</h2>
+            <p>Tell us how many players you have and we will show the pitches that fit.</p>
+            <a class="button-link" href="{{ url_for('filter_by_size') }}">Filter by group size</a>
+        </div>
+    </div>
 {% endblock %}

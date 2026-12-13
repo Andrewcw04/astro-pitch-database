@@ -1,24 +1,36 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ title }} - Astro Pitch Database</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
-  <nav>
-    <span class="brand">Astro Pitch Database</span>
-    <a href="{{ url_for('index') }}" class="{{ 'active' if request.endpoint == 'index' }}">Home</a>
-    <a href="{{ url_for('filter_by_size') }}" class="{{ 'active' if request.endpoint == 'filter_by_size' }}">Group Size</a>
-    <a href="{{ url_for('about') }}" class="{{ 'active' if request.endpoint == 'about' }}">About Us</a>
-  </nav>
-  <main>
-    {% with messages = get_flashed_messages() %}
-      {% for message in messages %}<div class="flash">{{ message }}</div>{% endfor %}
-    {% endwith %}
-    {% block content %}{% endblock %}
-  </main>
-  <footer>Astro Pitch Database - INFO8021 project - Andrew White (R00253860)</footer>
-</body>
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        {% if title %}
+        <title>{{ title }} - Astro Pitch Database</title>
+        {% else %}
+        <title>Astro Pitch Database</title>
+        {% endif %}
+        <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    </head>
+    <body>
+        <nav>
+            <span class="brand">Astro Pitch Database</span>
+            <a href="{{ url_for('index') }}" class="{{ 'active' if request.endpoint == 'index' }}">Home</a>
+            <a href="{{ url_for('search_by_time') }}" class="{{ 'active' if request.endpoint == 'search_by_time' }}">Search by Time</a>
+            <a href="{{ url_for('filter_by_size') }}" class="{{ 'active' if request.endpoint == 'filter_by_size' }}">Group Size</a>
+            <a href="{{ url_for('about') }}" class="{{ 'active' if request.endpoint == 'about' }}">About Us</a>
+        </nav>
+        <main>
+            {% with messages = get_flashed_messages() %}
+            {% if messages %}
+            <ul class="flashes">
+                {% for msg in messages %}
+                <li class="flash">{{ msg }}</li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+            {% endwith %}
+
+            {% block content %} {% endblock %}
+        </main>
+        <footer>Astro Pitch Database - INFO8021 project - Andrew White (R00253860)</footer>
+    </body>
 </html>
